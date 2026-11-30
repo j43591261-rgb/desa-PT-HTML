@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Terpadu Desa - Pengaduan & Absensi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .admin-section { display: none; }
+        .admin-section.active { display: block; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    {% if not sudah_login %}
+    <!-- SCREEN 1: SATU LOGIN ADMIN TERPADU -->
+    <div class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 max-w-md w-full">
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-bold border border-emerald-200">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Login Admin Desa</h2>
+                <p class="text-xs text-slate-500 mt-1">Satu akun untuk mengelola Pengaduan Warga & Operator Absensi.</p>
+            </div>
+
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="login">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Username</label>
+                    <input type="text" name="username" required class="w-full px-4 py-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="admin">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Password</label>
+                    <input type="password" name="password" required class="w-full px-4 py-2.5 text-sm border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="••••••••">
+                </div>
+                {% if error_login %}
+                <div class="text-xs text-rose-600 bg-rose-50 p-2.5 rounded border border-rose-200">
+                    Username atau Password salah!
+                </div>
+                {% endif %}
+                <button type="submit" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-lg shadow transition">
+                    Masuk ke Dashboard Terpadu
+                </button>
+            </form>
+
+            <div class="mt-6 border-t pt-4 text-center text-xs">
+                <a href="{% url 'halaman_utama' %}" class="text-emerald-700 font-semibold hover:underline">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Beranda Portal Desa
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- SCREEN 2: DASHBOARD ADMIN TERPADU (PENGADUAN + OPERATOR ABSENSI) -->
+    <div class="min-h-screen flex flex-col">
+        <!-- Header Utama -->
+        <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold tracking-wide leading-none">Dashboard Admin Terpadu Desa</h1>
+                        <p class="text-xs text-slate-400 mt-1">Pengaduan Warga & Operator Absensi Pegawai</p>
+                    </div>
+                </div>
+
+                <!-- Navigasi Switcher Terpadu -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="switchAdminTab('pengaduan')" id="btn-tab-pengaduan" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition flex items-center">
+                        <i class="fa-solid fa-bullhorn mr-1.5"></i> Kelola Pengaduan
+                    </button>
+                    <button type="button" onclick="switchAdminTab('absensi')" id="btn-tab-absensi" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 transition flex items-center">
+                        <i class="fa-solid fa-qrcode mr-1.5"></i> Operator Absensi
+                    </button>
+                    <a href="{% url 'halaman_utama' %}" class="text-xs text-slate-300 hover:text-white flex items-center bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+                        <i class="fa-solid fa-globe mr-1.5 text-emerald-400"></i> Beranda
+                    </a>
+                    <a href="?logout=1" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+                        <i class="fa-solid fa-right-from-bracket mr-1"></i> Keluar
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- BAGIAN 1: KELOLA PENGADUAN WARGA -->
+        <main id="section-pengaduan" class="admin-section active max-w-7xl mx-auto px-4 py-8 flex-grow w-full">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Rekapitulasi Pengaduan Warga</h2>
+                    <p class="text-slate-500 text-sm">Kelola status, berikan tanggapan resmi, atau ekspor rekap CSV.</p>
+                </div>
+                <a href="{% url 'ekspor_csv' %}" class="bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-lg hover:bg-emerald-800 transition flex items-center shadow">
+                    <i class="fa-solid fa-file-excel mr-2"></i> Ekspor Rekap (CSV)
+                </a>
+            </div>
+
+            <!-- KPI Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-semibold uppercase">Total Laporan</p>
+                    <h3 class="text-2xl font-bold text-slate-800 mt-1">{{ total }}</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-amber-200 shadow-sm">
+                    <p class="text-xs text-amber-600 font-semibold uppercase">Menunggu</p>
+                    <h3 class="text-2xl font-bold text-amber-600 mt-1">{{ menunggu }}</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-blue-200 shadow-sm">
+                    <p class="text-xs text-blue-600 font-semibold uppercase">Diproses</p>
+                    <h3 class="text-2xl font-bold text-blue-600 mt-1">{{ diproses }}</h3>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm">
+                    <p class="text-xs text-emerald-600 font-semibold uppercase">Selesai</p>
+                    <h3 class="text-2xl font-bold text-emerald-600 mt-1">{{ selesai }}</h3>
+                </div>
+            </div>
+
+            <!-- Filter & Pencarian -->
+            <div class="bg-white p-4 rounded-t-xl border border-b-0 border-slate-200 flex flex-col md:flex-row justify-between items-center gap-3">
+                <div class="flex items-center space-x-2 w-full md:w-auto">
+                    <i class="fa-solid fa-filter text-slate-400 text-sm"></i>
+                    <span class="text-xs font-semibold text-slate-600 uppercase">Filter Dusun:</span>
+                    <select id="filter-admin-dusun" onchange="filterAdminRows()" class="px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-emerald-500">
+                        <option value="Semua">Semua Dusun</option>
+                        <option value="Dusun Kebon Repok">Dusun Kebon Repok</option>
+                        <option value="Dusun Elong Elong">Dusun Elong Elong</option>
+                        <option value="Dusun Orong Bintang">Dusun Orong Bintang</option>
+                        <option value="Dusun Mujahidin">Dusun Mujahidin</option>
+                        <option value="Dusun Tibu Sala">Dusun Tibu Sala</option>
+                        <option value="Dusun Timuk Belimbing">Dusun Timuk Belimbing</option>
+                    </select>
+                </div>
+                <div class="w-full md:w-64">
+                    <input type="text" id="search-admin" oninput="filterAdminRows()" placeholder="Cari kode tiket / judul..." class="w-full px-3 py-1.5 text-sm border rounded-lg focus:ring-2 focus:ring-emerald-500">
+                </div>
+            </div>
+
+            <!-- Tabel Laporan -->
+            <div class="bg-white rounded-b-xl shadow-md border border-slate-200 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-100 border-b border-slate-200 text-slate-600 font-semibold">
+                        <tr>
+                            <th class="p-3.5">Kode Tiket</th>
+                            <th class="p-3.5">Tanggal</th>
+                            <th class="p-3.5">Pelapor & Lokasi</th>
+                            <th class="p-3.5">Judul Laporan</th>
+                            <th class="p-3.5">Kategori</th>
+                            <th class="p-3.5">Status</th>
+                            <th class="p-3.5 text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in daftar_laporan %}
+                        <tr class="admin-row hover:bg-slate-50 transition"
+                            data-dusun="{{ r.dusun }}"
+                            data-text="{{ r.kode_tiket|lower }} {{ r.judul|lower }} {{ r.nama_pelapor|lower }}">
+                            <td class="p-3.5 font-mono font-bold text-emerald-700 text-xs">{{ r.kode_tiket }}</td>
+                            <td class="p-3.5 text-slate-500 whitespace-nowrap">{{ r.tanggal_lapor|date:"d/m/Y" }}</td>
+                            <td class="p-3.5">
+                                <div class="font-semibold text-slate-800">{% if r.anonim %}Anonim{% else %}{{ r.nama_pelapor }}{% endif %}</div>
+                                <div class="text-xs text-slate-500">{{ r.dusun }} ({{ r.rtrw }})</div>
+                            </td>
+                            <td class="p-3.5 font-medium text-slate-700 max-w-xs">
+                                <div>{{ r.judul }}</div>
+                                {% if r.foto %}<a href="{{ r.foto.url }}" target="_blank" class="text-[11px] text-blue-600 hover:underline"><i class="fa-solid fa-image mr-1"></i>Lihat Foto</a>{% endif %}
+                            </td>
+                            <td class="p-3.5"><span class="text-xs bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">{{ r.kategori }}</span></td>
+                            <td class="p-3.5">
+                                {% if r.status == 'Menunggu' %}
+                                    <span class="bg-amber-100 text-amber-700 text-xs px-2.5 py-1 rounded-full font-medium">Menunggu</span>
+                                {% elif r.status == 'Diproses' %}
+                                    <span class="bg-blue-100 text-blue-700 text-xs px-2.5 py-1 rounded-full font-medium">Diproses</span>
+                                {% elif r.status == 'Selesai' %}
+                                    <span class="bg-emerald-100 text-emerald-700 text-xs px-2.5 py-1 rounded-full font-medium">Selesai</span>
+                                {% else %}
+                                    <span class="bg-rose-100 text-rose-700 text-xs px-2.5 py-1 rounded-full font-medium">Ditolak</span>
+                                {% endif %}
+                            </td>
+                            <td class="p-3.5 text-center">
+                                <div class="flex items-center justify-center space-x-1">
+                                    <button type="button"
+                                            onclick="openModalRespon('{{ r.pk }}', '{{ r.status }}', `{{ r.tanggapan|default:''|escapejs }}`)"
+                                            class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-2.5 py-1.5 rounded-lg font-medium text-xs border border-emerald-200 transition" title="Tindak Lanjut">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <form method="POST" onsubmit="return confirm('Hapus laporan {{ r.kode_tiket }}?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="laporan_id" value="{{ r.pk }}">
+                                        <button type="submit" class="bg-rose-50 text-rose-700 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg font-medium text-xs border border-rose-200 transition" title="Hapus">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center py-6 text-slate-400">Belum ada pengaduan yang masuk.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+
+        <!-- BAGIAN 2: OPERATOR ABSENSI DESA (TERPADU DALAM 1 DASHBOARD) -->
+        <section id="section-absensi" class="admin-section max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Panel Operator Absensi Desa</h2>
+                    <p class="text-slate-500 text-sm">Kelola QR Code absensi harian, tambah pegawai, dan lihat rekap bulanan.</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="loadAbsensiFrame('/operator/')" class="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow transition">
+                        <i class="fa-solid fa-qrcode mr-1.5"></i> Layar QR Operator
+                    </button>
+                    <button type="button" onclick="loadAbsensiFrame('/operator/rekap/')" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow transition">
+                        <i class="fa-solid fa-calendar-check mr-1.5"></i> Rekap Bulanan
+                    </button>
+                    <a href="/operator/" target="_blank" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition">
+                        <i class="fa-solid fa-up-right-from-square mr-1"></i> Layar Penuh
+                    </a>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                <iframe id="frame-operator-absensi" src="/operator/" class="w-full h-[78vh] border-0"></iframe>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL TINDAK LANJUT PENGADUAN -->
+    <div id="modal-admin-action" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border">
+            <div class="flex justify-between items-center border-b pb-3 mb-4">
+                <h3 class="font-bold text-slate-800">Tindak Lanjut Pengaduan</h3>
+                <button type="button" onclick="closeModalRespon()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="laporan_id" id="modal-laporan-id">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Status Pengaduan</label>
+                    <select name="status" id="modal-status" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500">
+                        <option value="Menunggu">Menunggu</option>
+                        <option value="Diproses">Diproses</option>
+                        <option value="Selesai">Selesai</option>
+                        <option value="Ditolak">Ditolak</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-1">Tanggapan Resmi Desa</label>
+                    <textarea name="tanggapan" id="modal-tanggapan" rows="4" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500" placeholder="Tuliskan tindakan yang telah atau akan dilakukan..."></textarea>
+                </div>
+                <div class="flex justify-end space-x-2 pt-2">
+                    <button type="button" onclick="closeModalRespon()" class="px-4 py-2 text-sm bg-slate-200 rounded-lg hover:bg-slate-300">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-sm bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 font-semibold">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function switchAdminTab(tab) {
+            document.querySelectorAll('.admin-section').forEach(el => el.classList.remove('active'));
+            const btnPengaduan = document.getElementById('btn-tab-pengaduan');
+            const btnAbsensi = document.getElementById('btn-tab-absensi');
+
+            if (tab === 'pengaduan') {
+                document.getElementById('section-pengaduan').classList.add('active');
+                btnPengaduan.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white transition flex items-center";
+                btnAbsensi.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 transition flex items-center";
+            } else {
+                document.getElementById('section-absensi').classList.add('active');
+                btnAbsensi.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 text-white transition flex items-center";
+                btnPengaduan.className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition flex items-center";
+            }
+        }
+
+        function loadAbsensiFrame(url) {
+            document.getElementById('frame-operator-absensi').src = url;
+        }
+
+        function openModalRespon(id, status, tanggapan) {
+            document.getElementById('modal-laporan-id').value = id;
+            document.getElementById('modal-status').value = status;
+            document.getElementById('modal-tanggapan').value = tanggapan;
+            const modal = document.getElementById('modal-admin-action');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModalRespon() {
+            const modal = document.getElementById('modal-admin-action');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function filterAdminRows() {
+            const dusun = document.getElementById('filter-admin-dusun').value;
+            const query = document.getElementById('search-admin').value.toLowerCase();
+            document.querySelectorAll('.admin-row').forEach(row => {
+                const rowDusun = row.getAttribute('data-dusun');
+                const rowText = row.getAttribute('data-text');
+                const matchDusun = dusun === 'Semua' || rowDusun === dusun;
+                const matchText = rowText.includes(query);
+                row.style.display = (matchDusun && matchText) ? '' : 'none';
+            });
+        }
+    </script>
+    {% endif %}
+</body>
+</html>
